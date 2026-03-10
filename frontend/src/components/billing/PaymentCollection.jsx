@@ -1,0 +1,1 @@
+export { PaymentCollection as default } from './BillingComponents';

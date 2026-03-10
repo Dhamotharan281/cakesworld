@@ -1,0 +1,1 @@
+export { InventoryAutoUpdate as default } from './BillingComponents';

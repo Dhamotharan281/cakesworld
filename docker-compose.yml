@@ -1,0 +1,87 @@
+version: '3.8'
+
+services:
+  # MongoDB
+  mongodb:
+    image: mongo:7
+    container_name: ma-cake-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - ma-cake-network
+    restart: unless-stopped
+
+  # ChromaDB (Vector Store for RAG)
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: ma-cake-chroma
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    networks:
+      - ma-cake-network
+    restart: unless-stopped
+
+  # Ollama (Local LLM)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ma-cake-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - ma-cake-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # Backend API
+  backend:
+    build: ./backend
+    container_name: ma-cake-backend
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=development
+      - MONGO_URI=mongodb://mongodb:27017/ma-cake-platform
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - CHROMA_URL=http://chromadb:8000
+      - JWT_SECRET=your_super_secret_key_change_this
+    volumes:
+      - ./backend/uploads:/app/uploads
+    depends_on:
+      - mongodb
+      - ollama
+    networks:
+      - ma-cake-network
+    restart: unless-stopped
+
+  # Frontend
+  frontend:
+    build: ./frontend
+    container_name: ma-cake-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    networks:
+      - ma-cake-network
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
+  chroma_data:
+  ollama_data:
+
+networks:
+  ma-cake-network:
+    driver: bridge
